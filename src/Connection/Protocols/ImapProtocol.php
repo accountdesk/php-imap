@@ -135,6 +135,11 @@ class ImapProtocol extends Protocol {
      */
     protected function enableStartTls(): void {
         $response = $this->requestAndResponse('STARTTLS');
+        // Data received together with the STARTTLS response was sent in plaintext, but would be read as part of
+        // the encrypted session after the handshake (response injection by a man in the middle)
+        if ((stream_get_meta_data($this->stream)['unread_bytes'] ?? 0) > 0) {
+            throw new ConnectionFailedException('unexpected data before the TLS handshake');
+        }
         $result = $response->successful() && stream_socket_enable_crypto($this->stream, true, $this->getCryptoMethod());
         if (!$result) {
             throw new ConnectionFailedException('failed to enable TLS');
